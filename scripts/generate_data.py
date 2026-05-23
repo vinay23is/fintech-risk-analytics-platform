@@ -30,12 +30,14 @@ random.seed(42)
 np.random.seed(42)
 
 # ── Config ────────────────────────────────────────────────────────────────────
-NUM_TRANSACTIONS = 50_000
-NUM_CUSTOMERS    = 5_000
-NUM_MERCHANTS    = 300
+NUM_TRANSACTIONS = 10_000   # default; override with --rows N
+NUM_CUSTOMERS    = 1_000
+NUM_MERCHANTS    = 100
 DATE_START       = datetime(2023, 1, 1)
 DATE_END         = datetime(2024, 12, 31)
-OUTPUT_DIR       = os.path.join(os.path.dirname(__file__), "..", "data")
+# Default output: dbt/seeds/ so the CSV is committed and picked up by `dbt seed`
+SEEDS_DIR        = os.path.join(os.path.dirname(__file__), "..", "dbt", "seeds")
+DATA_DIR         = os.path.join(os.path.dirname(__file__), "..", "data")
 
 MERCHANT_CATEGORIES = [
     "Retail", "Grocery", "Travel", "Entertainment", "Restaurant",
@@ -170,34 +172,42 @@ def generate_transactions(customers: list[dict], merchants: pd.DataFrame) -> pd.
     return pd.DataFrame(records)
 
 
-def main(upload: bool = False):
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
+def main(rows: int = NUM_TRANSACTIONS, upload: bool = False):
+    global NUM_TRANSACTIONS, NUM_CUSTOMERS, NUM_MERCHANTS
+    NUM_TRANSACTIONS = rows
+    NUM_CUSTOMERS    = max(100, rows // 10)
+    NUM_MERCHANTS    = max(20, rows // 100)
+
+    os.makedirs(SEEDS_DIR, exist_ok=True)
+    os.makedirs(DATA_DIR, exist_ok=True)
 
     print("Generating merchants...")
     merchants = generate_merchants(NUM_MERCHANTS)
-    merchants.to_csv(os.path.join(OUTPUT_DIR, "merchants.csv"), index=False)
-    print(f"  {len(merchants)} merchants saved.")
+    merchants.to_csv(os.path.join(DATA_DIR, "merchants.csv"), index=False)
+    print(f"  {len(merchants)} merchants saved → data/merchants.csv")
 
     print("Generating customers...")
     customers = generate_customers(NUM_CUSTOMERS)
 
     print(f"Generating {NUM_TRANSACTIONS:,} transactions...")
     transactions = generate_transactions(customers, merchants)
-    transactions.to_csv(os.path.join(OUTPUT_DIR, "transactions_staging.csv"), index=False)
+
+    # Write to dbt/seeds/ so `dbt seed` picks it up automatically
+    seed_path = os.path.join(SEEDS_DIR, "transactions_staging.csv")
+    transactions.to_csv(seed_path, index=False)
 
     fraud_rate = transactions["IsFraud"].mean()
-    print(f"  {len(transactions):,} transactions saved.  Fraud rate: {fraud_rate:.2%}")
+    print(f"  {len(transactions):,} rows  |  fraud rate: {fraud_rate:.2%}")
+    print(f"  Saved → dbt/seeds/transactions_staging.csv")
 
     if upload:
         import boto3
         bucket = os.environ["AWS_BUCKET"]
         s3 = boto3.client("s3")
-
         for year, group in transactions.groupby(pd.to_datetime(transactions["TransactionDate"]).dt.year):
             key = f"transactions/year={year}/transactions.json"
             s3.put_object(
-                Bucket=bucket,
-                Key=key,
+                Bucket=bucket, Key=key,
                 Body=group.to_json(orient="records", lines=True),
             )
             print(f"  Uploaded {len(group):,} rows → s3://{bucket}/{key}")
@@ -205,6 +215,8 @@ def main(upload: bool = False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--rows", type=int, default=NUM_TRANSACTIONS,
+                        help="Number of transactions to generate (default: 10000)")
     parser.add_argument("--upload", action="store_true", help="Upload to S3 after generating")
     args = parser.parse_args()
-    main(upload=args.upload)
+    main(rows=args.rows, upload=args.upload)

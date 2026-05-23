@@ -2,12 +2,16 @@
 
 -- Merchant dimension derived from distinct MerchantIDs in the transaction source.
 with source as (
-    select * from {{ source('fintech_risk', 'transactions_staging') }}
+    {% if var('use_snowflake_source', false) %}
+        select * from {{ source('fintech_risk', 'transactions_staging') }}
+    {% else %}
+        select * from {{ ref('transactions_staging') }}
+    {% endif %}
 ),
 
 merchants as (
     select distinct
-        MerchantID::string as merchant_id
+        MerchantID::varchar as merchant_id
     from source
     where MerchantID is not null
 )

@@ -37,10 +37,10 @@ scored as (
         t.last_transaction_at,
         coalesce(t.unique_merchants_used, 0)                as unique_merchants_used,
 
-        div0(
-            coalesce(t.confirmed_fraud_count, 0),
-            coalesce(t.lifetime_txn_count, 1)
-        )                                                   as customer_fraud_rate,
+        {{ safe_divide(
+            'coalesce(t.confirmed_fraud_count, 0)',
+            'coalesce(t.lifetime_txn_count, 1)'
+        ) }}                                                as customer_fraud_rate,
 
         -- composite risk score: weighted sum of risk signals, capped at 100
         least(100,

@@ -4,6 +4,9 @@
 dbt/target/
 dbt/dbt_packages/
 dbt/logs/
+dbt/*.duckdb
+dbt/.user.yml
+dbt/profiles.yml
 dbt_packages/
 target/
 logs/
@@ -25,6 +28,7 @@ venv/
 data/*.csv
 data/*.json
 data/*.parquet
+# Seeds (dbt/seeds/*.csv) are intentionally committed — do NOT add them here
 __pycache__/
 *.pyc
 *.pyo

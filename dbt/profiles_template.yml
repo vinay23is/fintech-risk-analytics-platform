@@ -1,28 +1,25 @@
-# Copy this file to ~/.dbt/profiles.yml and fill in your Snowflake credentials.
-# Do NOT commit the filled-in version — it contains secrets.
+# Copy this file to ~/.dbt/profiles.yml (or keep it in the dbt/ directory as profiles.yml).
+# DuckDB is the default — no cloud account needed, runs entirely locally.
 
 fintech_risk_analytics:
   target: dev
   outputs:
 
+    # ── DuckDB (default — free, local, no setup required) ─────────────────────
     dev:
+      type: duckdb
+      path: "dev.duckdb"       # local DuckDB file created in the dbt/ directory
+      threads: 4
+
+    # ── Snowflake (optional — requires account + secrets) ─────────────────────
+    # To use: dbt run --target snowflake --vars '{"use_snowflake_source": true}'
+    snowflake:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: "{{ env_var('SNOWFLAKE_USER') }}"
       password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
       role: ACCOUNTADMIN
       database: DEV_FINTECH_RISK
-      warehouse: FINTECH_RISK_WH
-      schema: PUBLIC
-      threads: 4
-
-    prod:
-      type: snowflake
-      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
-      user: "{{ env_var('SNOWFLAKE_USER') }}"
-      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
-      role: ACCOUNTADMIN
-      database: PROD_FINTECH_RISK
       warehouse: FINTECH_RISK_WH
       schema: PUBLIC
       threads: 4

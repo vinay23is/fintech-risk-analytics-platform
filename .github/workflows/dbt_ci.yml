@@ -7,9 +7,8 @@ on:
     branches: [main, dev]
 
 jobs:
-  # ── CI: validate SQL compilation and run all tests ────────────────────────
   dbt-ci:
-    name: Compile + Test (dev)
+    name: Compile + Test (DuckDB)
     runs-on: ubuntu-latest
 
     steps:
@@ -22,24 +21,21 @@ jobs:
           python-version: '3.11'
           cache: pip
 
-      - name: Install dbt + linter
-        run: pip install dbt-core dbt-snowflake sqlfluff sqlfluff-templater-dbt
+      - name: Install dependencies
+        run: pip install dbt-core dbt-duckdb faker pandas numpy
+
+      - name: Generate seed data
+        run: python scripts/generate_data.py
 
       - name: Write dbt profiles
         run: |
-          cat > profiles.yml << 'EOF'
+          cat > dbt/profiles.yml << 'EOF'
           fintech_risk_analytics:
             target: dev
             outputs:
               dev:
-                type: snowflake
-                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
-                user: ${{ secrets.SNOWFLAKE_USER }}
-                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
-                role: ACCOUNTADMIN
-                database: DEV_FINTECH_RISK
-                warehouse: FINTECH_RISK_WH
-                schema: PUBLIC
+                type: duckdb
+                path: "dev.duckdb"
                 threads: 4
           EOF
 
@@ -47,60 +43,18 @@ jobs:
         working-directory: dbt
         run: dbt deps
 
-      - name: dbt compile (validates all SQL without running)
+      - name: dbt seed (load CSV into DuckDB)
+        working-directory: dbt
+        run: dbt seed
+
+      - name: dbt compile (validate all SQL)
         working-directory: dbt
         run: dbt compile
 
-      - name: dbt test (schema + data quality tests)
-        working-directory: dbt
-        run: dbt test --target dev
-
-  # ── Deploy: run models in production on merge to main ────────────────────
-  dbt-deploy:
-    name: Deploy to Production
-    runs-on: ubuntu-latest
-    needs: dbt-ci
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: pip
-
-      - name: Install dbt
-        run: pip install dbt-core dbt-snowflake
-
-      - name: Write dbt profiles (prod)
-        run: |
-          cat > profiles.yml << 'EOF'
-          fintech_risk_analytics:
-            target: prod
-            outputs:
-              prod:
-                type: snowflake
-                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
-                user: ${{ secrets.SNOWFLAKE_USER }}
-                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
-                role: ACCOUNTADMIN
-                database: PROD_FINTECH_RISK
-                warehouse: FINTECH_RISK_WH
-                schema: PUBLIC
-                threads: 4
-          EOF
-
-      - name: dbt deps
-        working-directory: dbt
-        run: dbt deps
-
       - name: dbt run (materialize all models)
         working-directory: dbt
-        run: dbt run --target prod
+        run: dbt run
 
-      - name: dbt test (validate production data)
+      - name: dbt test (schema + data quality tests)
         working-directory: dbt
-        run: dbt test --target prod
+        run: dbt test

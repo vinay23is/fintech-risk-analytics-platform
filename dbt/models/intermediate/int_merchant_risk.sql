@@ -23,8 +23,11 @@ merchant_stats as (
         avg(t.anomaly_score)                                                as avg_anomaly_score,
         count(distinct t.customer_id)                                       as unique_customers,
         coalesce(d.dispute_count, 0)                                        as dispute_count,
-        div0(sum(t.is_fraud), count(t.transaction_id))                      as fraud_rate,
-        div0(coalesce(d.dispute_count, 0), count(t.transaction_id))         as dispute_rate
+        {{ safe_divide('sum(t.is_fraud)', 'count(t.transaction_id)') }}     as fraud_rate,
+        {{ safe_divide(
+            'coalesce(d.dispute_count, 0)',
+            'count(t.transaction_id)'
+        ) }}                                                                as dispute_rate
     from transactions t
     left join disputes d on t.merchant_id = d.merchant_id
     group by t.merchant_id, d.dispute_count

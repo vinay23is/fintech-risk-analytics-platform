@@ -14,8 +14,8 @@
 --   - "False positive" = flagged AND is_fraud = 0.
 --   - "Customer friction" = % of legitimate transactions blocked by the rule.
 --   - "Expected loss if applied" = expected_loss sum from transactions the rule misses (unflagged).
---   - txn_count_24h is the rolling 24h count at transaction time (from int_fraud_signals via int_transaction_velocity).
---   - Results should be interpreted as simulation; real-world results depend on rule enforcement latency.
+--   - txn_count_24h is the rolling 24h count at transaction time (from int_fraud_signals).
+--   - Results are simulation only; real-world results depend on rule enforcement latency.
 with fraud_signals as (
     select * from {{ ref('int_fraud_signals') }}
 ),
@@ -47,30 +47,30 @@ rule_a as (
         'A'                                                             as rule_id,
         count(transaction_id)                                           as total_transactions,
         sum(rule_a_flag)                                                as flagged_count,
-        div0(sum(rule_a_flag), count(transaction_id))                   as flag_rate,
+        {{ safe_divide('sum(rule_a_flag)', 'count(transaction_id)') }}  as flag_rate,
 
         sum(case when rule_a_flag = 1 and is_fraud = 1 then 1 else 0 end)
                                                                         as fraud_caught,
-        div0(
-            sum(case when rule_a_flag = 1 and is_fraud = 1 then 1 else 0 end),
-            nullif(sum(is_fraud), 0)
-        )                                                               as fraud_caught_pct,
+        {{ safe_divide(
+            'sum(case when rule_a_flag = 1 and is_fraud = 1 then 1 else 0 end)',
+            'nullif(sum(is_fraud), 0)'
+        ) }}                                                            as fraud_caught_pct,
 
         sum(case when rule_a_flag = 1 and is_fraud = 0 then 1 else 0 end)
                                                                         as false_positives,
-        div0(
-            sum(case when rule_a_flag = 1 and is_fraud = 0 then 1 else 0 end),
-            nullif(sum(rule_a_flag), 0)
-        )                                                               as false_positive_rate,
+        {{ safe_divide(
+            'sum(case when rule_a_flag = 1 and is_fraud = 0 then 1 else 0 end)',
+            'nullif(sum(rule_a_flag), 0)'
+        ) }}                                                            as false_positive_rate,
 
-        div0(sum(1 - rule_a_flag), count(transaction_id))              as simulated_approval_rate,
+        {{ safe_divide('sum(1 - rule_a_flag)', 'count(transaction_id)') }} as simulated_approval_rate,
 
         sum(case when rule_a_flag = 0 then expected_loss else 0 end)   as expected_loss_if_applied,
 
-        div0(
-            sum(case when rule_a_flag = 1 and is_fraud = 0 then 1 else 0 end),
-            nullif(sum(case when is_fraud = 0 then 1 else 0 end), 0)
-        )                                                               as customer_friction_rate
+        {{ safe_divide(
+            'sum(case when rule_a_flag = 1 and is_fraud = 0 then 1 else 0 end)',
+            'nullif(sum(case when is_fraud = 0 then 1 else 0 end), 0)'
+        ) }}                                                            as customer_friction_rate
     from rule_applied
 ),
 
@@ -80,30 +80,30 @@ rule_b as (
         'B'                                                             as rule_id,
         count(transaction_id)                                           as total_transactions,
         sum(rule_b_flag)                                                as flagged_count,
-        div0(sum(rule_b_flag), count(transaction_id))                   as flag_rate,
+        {{ safe_divide('sum(rule_b_flag)', 'count(transaction_id)') }}  as flag_rate,
 
         sum(case when rule_b_flag = 1 and is_fraud = 1 then 1 else 0 end)
                                                                         as fraud_caught,
-        div0(
-            sum(case when rule_b_flag = 1 and is_fraud = 1 then 1 else 0 end),
-            nullif(sum(is_fraud), 0)
-        )                                                               as fraud_caught_pct,
+        {{ safe_divide(
+            'sum(case when rule_b_flag = 1 and is_fraud = 1 then 1 else 0 end)',
+            'nullif(sum(is_fraud), 0)'
+        ) }}                                                            as fraud_caught_pct,
 
         sum(case when rule_b_flag = 1 and is_fraud = 0 then 1 else 0 end)
                                                                         as false_positives,
-        div0(
-            sum(case when rule_b_flag = 1 and is_fraud = 0 then 1 else 0 end),
-            nullif(sum(rule_b_flag), 0)
-        )                                                               as false_positive_rate,
+        {{ safe_divide(
+            'sum(case when rule_b_flag = 1 and is_fraud = 0 then 1 else 0 end)',
+            'nullif(sum(rule_b_flag), 0)'
+        ) }}                                                            as false_positive_rate,
 
-        div0(sum(1 - rule_b_flag), count(transaction_id))              as simulated_approval_rate,
+        {{ safe_divide('sum(1 - rule_b_flag)', 'count(transaction_id)') }} as simulated_approval_rate,
 
         sum(case when rule_b_flag = 0 then expected_loss else 0 end)   as expected_loss_if_applied,
 
-        div0(
-            sum(case when rule_b_flag = 1 and is_fraud = 0 then 1 else 0 end),
-            nullif(sum(case when is_fraud = 0 then 1 else 0 end), 0)
-        )                                                               as customer_friction_rate
+        {{ safe_divide(
+            'sum(case when rule_b_flag = 1 and is_fraud = 0 then 1 else 0 end)',
+            'nullif(sum(case when is_fraud = 0 then 1 else 0 end), 0)'
+        ) }}                                                            as customer_friction_rate
     from rule_applied
 )
 

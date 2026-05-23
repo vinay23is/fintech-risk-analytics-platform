@@ -1,5 +1,8 @@
 version: 2
 
+# This source definition is used when running against Snowflake.
+# In DuckDB mode (default), staging models reference the `transactions_staging` seed instead.
+# To activate: dbt run --target snowflake --vars '{"use_snowflake_source": true}'
 sources:
   - name: fintech_risk
     description: >
@@ -15,29 +18,16 @@ sources:
         columns:
           - name: TransactionID
             description: "Unique identifier for each transaction."
-            tests:
-              - unique
-              - not_null
           - name: UserID
             description: "Identifier for the customer who initiated the transaction."
-            tests:
-              - not_null
           - name: MerchantID
             description: "Identifier for the merchant receiving payment."
-            tests:
-              - not_null
           - name: DeviceID
             description: "Identifier for the device used."
-            tests:
-              - not_null
           - name: TransactionAmount
             description: "Amount charged in the transaction currency."
-            tests:
-              - not_null
           - name: TransactionDate
             description: "Timestamp when the transaction occurred."
-            tests:
-              - not_null
           - name: IsFraud
             description: "1 if the transaction was confirmed fraudulent, 0 otherwise."
           - name: SuspiciousFlag
