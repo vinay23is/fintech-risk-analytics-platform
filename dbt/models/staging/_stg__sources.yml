@@ -1,0 +1,48 @@
+version: 2
+
+sources:
+  - name: fintech_risk
+    description: >
+      Raw fintech transaction data loaded from S3 into Snowflake.
+      All user, device, and merchant attributes are denormalized into
+      a single wide staging table.
+    database: "{{ target.database }}"
+    schema: RAW
+
+    tables:
+      - name: transactions_staging
+        description: "Raw transaction records with denormalized customer and device attributes."
+        columns:
+          - name: TransactionID
+            description: "Unique identifier for each transaction."
+            tests:
+              - unique
+              - not_null
+          - name: UserID
+            description: "Identifier for the customer who initiated the transaction."
+            tests:
+              - not_null
+          - name: MerchantID
+            description: "Identifier for the merchant receiving payment."
+            tests:
+              - not_null
+          - name: DeviceID
+            description: "Identifier for the device used."
+            tests:
+              - not_null
+          - name: TransactionAmount
+            description: "Amount charged in the transaction currency."
+            tests:
+              - not_null
+          - name: TransactionDate
+            description: "Timestamp when the transaction occurred."
+            tests:
+              - not_null
+          - name: IsFraud
+            description: "1 if the transaction was confirmed fraudulent, 0 otherwise."
+          - name: SuspiciousFlag
+            description: "1 if the transaction was flagged as suspicious by the detection system."
+          - name: AnomalyScore
+            description: "Float score between 0–1 indicating likelihood of fraud."
+          - name: TransactionStatus
+            description: "Outcome of the transaction: Approved, Declined, Blocked, or Pending."

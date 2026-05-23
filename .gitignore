@@ -1,18 +1,30 @@
 # --------------------
 # dbt
 # --------------------
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
 dbt_packages/
 target/
 logs/
 .dbt/
-.dbt/profiles.yml
+profiles.yml
 
 # --------------------
 # Python
 # --------------------
 dbt-env/
 venv/
+.venv/
 .env
+*.env
+
+# --------------------
+# Generated data (regenerate with scripts/generate_data.py)
+# --------------------
+data/*.csv
+data/*.json
+data/*.parquet
 __pycache__/
 *.pyc
 *.pyo

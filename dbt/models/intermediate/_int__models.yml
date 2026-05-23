@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: int_transaction_velocity
+    description: >
+      Rolling transaction counts and spend totals per customer across 24h, 7-day,
+      and 30-day windows. Used to detect burst-spending and account takeover patterns.
+    columns:
+      - name: transaction_id
+        tests:
+          - unique
+          - not_null
+
+  - name: int_customer_risk
+    description: >
+      Customer-level risk scoring model. Computes a composite risk score (0–100)
+      from fraud history, anomaly scores, account status, and profile completeness.
+      Assigns a risk band: Low, Medium, or High.
+    columns:
+      - name: customer_id
+        tests:
+          - unique
+          - not_null
+      - name: risk_band
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Low', 'Medium', 'High']
+      - name: risk_score
+        description: "Composite risk score between 0 and 100."
+
+  - name: int_merchant_risk
+    description: >
+      Merchant-level risk assessment. Combines per-merchant fraud rate, dispute rate,
+      and average anomaly score into a risk score and risk tier.
+    columns:
+      - name: merchant_id
+        tests:
+          - unique
+          - not_null
+      - name: merchant_risk_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Low Risk', 'Medium Risk', 'High Risk']
+
+  - name: int_fraud_signals
+    description: >
+      Central transaction fact enriched with velocity, customer risk, and merchant risk
+      signals. One row per transaction. Primary input to all mart-layer models.
+    columns:
+      - name: transaction_id
+        tests:
+          - unique
+          - not_null
+      - name: transaction_risk_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Low Risk', 'Medium Risk', 'High Risk']

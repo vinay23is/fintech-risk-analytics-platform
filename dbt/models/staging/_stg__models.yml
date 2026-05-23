@@ -1,0 +1,106 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: >
+      Cleaned and type-cast transaction records from the raw source.
+      One row per transaction. Column names are standardized to snake_case.
+    columns:
+      - name: transaction_id
+        description: "Primary key — unique identifier for each transaction."
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Foreign key to stg_customers."
+        tests:
+          - not_null
+      - name: merchant_id
+        description: "Foreign key to stg_merchants."
+        tests:
+          - not_null
+      - name: transaction_amount
+        description: "Dollar amount of the transaction. Must be positive."
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: transaction_status
+        description: "Outcome of the transaction."
+        tests:
+          - accepted_values:
+              values: ['Approved', 'Declined', 'Blocked', 'Pending']
+      - name: is_fraud
+        description: "1 = confirmed fraud, 0 = legitimate."
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: is_suspicious
+        description: "1 = flagged by automated detection, 0 = clean."
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: anomaly_score
+        description: "Model-assigned fraud probability. Range: 0.0–1.0."
+
+  - name: stg_customers
+    description: >
+      Customer dimension derived from the denormalized transaction source.
+      One row per unique customer, capturing earliest-known attribute values.
+    columns:
+      - name: customer_id
+        description: "Primary key."
+        tests:
+          - unique
+          - not_null
+      - name: account_status
+        tests:
+          - accepted_values:
+              values: ['Active', 'Suspended', 'Closed', 'Inactive']
+      - name: previous_fraud_attempts
+        description: "Number of prior fraud attempts on this account."
+
+  - name: stg_merchants
+    description: >
+      Merchant dimension derived from distinct MerchantIDs seen in transactions.
+      One row per merchant.
+    columns:
+      - name: merchant_id
+        description: "Primary key."
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_disputes
+    description: >
+      Dispute events derived from flagged, reviewed, or confirmed-fraud transactions.
+      One row per dispute.
+    columns:
+      - name: dispute_id
+        description: "Primary key — same as transaction_id for the disputed transaction."
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Foreign key to stg_customers."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: merchant_id
+        description: "Foreign key to stg_merchants."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_merchants')
+              field: merchant_id
+      - name: dispute_type
+        tests:
+          - accepted_values:
+              values:
+                - 'Confirmed Fraud'
+                - 'Customer Dispute'
+                - 'Suspicious Activity'
+                - 'Under Review'

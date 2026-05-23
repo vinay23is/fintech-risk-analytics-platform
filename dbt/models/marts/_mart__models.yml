@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: mart_risk_summary
+    description: >
+      Daily platform-wide risk KPIs including fraud rate, approval rate, blocked
+      transaction rate, false positive rate, and total expected loss.
+      One row per calendar day. Powers the Executive Risk Overview dashboard.
+    columns:
+      - name: report_date
+        description: "Calendar day (truncated to day)."
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_customer_segments
+    description: >
+      Customer segmentation combining risk band (Low/Medium/High) with behavioral
+      attributes. Assigns a customer_segment label and computes expected lifetime loss.
+      One row per customer.
+    columns:
+      - name: customer_id
+        description: "Primary key."
+        tests:
+          - unique
+          - not_null
+      - name: risk_band
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Low', 'Medium', 'High']
+      - name: customer_segment
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - 'High Risk'
+                - 'Active Medium Risk'
+                - 'High Value'
+                - 'Active Low Risk'
+                - 'Standard'
+
+  - name: mart_fraud_trends
+    description: >
+      Weekly fraud and volume trends with week-over-week change metrics.
+      One row per ISO week. Powers time-series dashboard charts.
+    columns:
+      - name: week_start
+        description: "Monday of the ISO week."
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_business_metrics
+    description: >
+      Single-row executive summary of all platform business metrics:
+      fraud rate, approval rate, chargeback rate, false positive rate,
+      expected loss, high-risk customer %, merchant risk score, dispute rate.
+      Intended for scorecards and executive dashboards.
+
+  - name: mart_ab_test_results
+    description: >
+      Side-by-side comparison of two fraud detection rules applied retroactively
+      to the full transaction population.
+      Rule A: transaction_amount > 5000.
+      Rule B: transaction_amount > 3000 AND txn_count_24h > 3.
+      Outputs fraud caught %, false positive rate, approval rate, expected loss,
+      and customer friction per rule.
+    columns:
+      - name: rule_id
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['A', 'B']
