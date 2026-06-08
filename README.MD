@@ -6,6 +6,20 @@ This project demonstrates the full analytics lifecycle: raw data ingestion, laye
 
 ---
 
+## Engineering Proof
+
+| Area | Implementation |
+|---|---|
+| Reproducible local warehouse | DuckDB profile included for local dbt development and CI |
+| Cloud warehouse path | Snowflake setup script and profile template included for production-style deployment |
+| Lineage | dbt model graph documented in [docs/architecture.md](docs/architecture.md) and captured in `images/Lineage_Graph.png` |
+| Data quality | Schema tests cover primary keys, required fields, accepted values, relationships, and amount ranges |
+| Metrics contract | Business metrics are defined once in mart models and reused by dashboards |
+| CI | GitHub Actions generates seed data, runs `dbt deps`, `dbt seed`, `dbt compile`, `dbt run`, and `dbt test` |
+| BI outputs | Power BI dashboard files and screenshots are included for executive and customer-risk views |
+
+---
+
 ## Why This Matters
 
 Fraud and risk are the highest-stakes data problems in fintech. Every percentage-point improvement in fraud detection saves millions in chargebacks. Every false positive blocks a legitimate customer and erodes trust. Getting this right requires:
@@ -250,7 +264,22 @@ python scripts/generate_data.py
 # Outputs: data/transactions_staging.csv, data/merchants.csv
 ```
 
-### 3. Set up Snowflake
+### 3. Run dbt locally with DuckDB
+
+The repo includes a local DuckDB profile, so the full dbt project can run without a paid warehouse:
+
+```bash
+cd dbt
+pip install dbt-core dbt-duckdb
+dbt deps
+dbt seed
+dbt compile
+dbt run
+dbt test
+dbt docs generate && dbt docs serve
+```
+
+### 4. Optional: set up Snowflake
 
 ```bash
 # Edit scripts/setup_snowflake.sql with your S3 bucket and AWS role ARN, then run:
@@ -259,14 +288,14 @@ snowsql -f scripts/setup_snowflake.sql
 
 Load `data/transactions_staging.csv` into `DEV_FINTECH_RISK.RAW.TRANSACTIONS_STAGING`.
 
-### 4. Configure dbt
+### 5. Configure dbt for Snowflake
 
 ```bash
 cp dbt/profiles_template.yml ~/.dbt/profiles.yml
 # Fill in your Snowflake credentials
 ```
 
-### 5. Run dbt
+### 6. Run dbt against Snowflake
 
 ```bash
 cd dbt
